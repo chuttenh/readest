@@ -80,12 +80,17 @@ jobs:
           pnpm tauri icon ../../data/icons/readest-book.png
           git checkout .
           # Separate app id and name so it installs beside the regular app.
-          sed -i 's/getByName("debug") {/getByName("debug") {\n            applicationIdSuffix = ".diag"/' src-tauri/gen/android/app/build.gradle.kts
-          grep -n 'applicationIdSuffix' src-tauri/gen/android/app/build.gradle.kts
+          sed -i 's/applicationId = "com.bilingify.readest"/applicationId = "com.bilingify.readest.diag"/' src-tauri/gen/android/app/build.gradle.kts
+          grep -n 'applicationId = "com.bilingify.readest.diag"' src-tauri/gen/android/app/build.gradle.kts
           find src-tauri/gen/android/app/src/main/res -name strings.xml -exec sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">Readest Diag</string>|' {} +
           grep -rn 'name="app_name"' src-tauri/gen/android/app/src/main/res || true
           pnpm tauri android build --debug --target aarch64
           APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-debug.apk' | head -n 1)
+          # Refuse to publish an APK that would replace the regular app.
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
+          PKG=$("$AAPT2" dump packagename "$APK")
+          echo "package: $PKG"
+          test "$PKG" = "com.bilingify.readest.diag"
           cp "$APK" "$GITHUB_WORKSPACE/readest-diag-arm64.apk"
 
       - uses: actions/upload-artifact@v4
