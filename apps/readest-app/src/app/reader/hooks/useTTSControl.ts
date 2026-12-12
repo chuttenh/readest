@@ -977,8 +977,20 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       // speak the new section before the view has finished navigating to it.
       const t0 = Date.now();
       diag(`goTo section ${sectionIndex} start vis=${document.visibilityState}`);
-      await view.renderer.goTo?.(resolved);
-      diag(`goTo section ${sectionIndex} done after ${Date.now() - t0}ms`);
+      const navigation = view.renderer.goTo?.(resolved);
+      void navigation?.then(() =>
+        diag(`goTo section ${sectionIndex} done after ${Date.now() - t0}ms`),
+      );
+      // A hidden WebView (screen off, app in the background) runs no animation
+      // frames, and the renderer's section load waits on them, so this turn
+      // can't finish until the reader is shown again. Nobody sees the page
+      // then: let speech go on, and the view catches up when it is shown.
+      if (document.visibilityState === 'hidden') {
+        diag(`goTo section ${sectionIndex}: hidden, not waiting`);
+        navigation?.catch((e) => console.warn('[TTS] background page turn failed', e));
+        return;
+      }
+      await navigation;
     },
     [bookKey, getView],
   );
