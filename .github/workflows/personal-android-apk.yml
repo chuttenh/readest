@@ -34,6 +34,22 @@ jobs:
             echo "::error::Add the DEV_KEYSTORE_B64 and DEV_KEYSTORE_PASSWORD repository secrets, then re-run."
             exit 1
           fi
+          # Check the key now, not after a 15-minute build. Prints only
+          # lengths and counts, never the secrets themselves.
+          B64=$(printf '%s' "$DEV_KEYSTORE_B64" | tr -d ' \t\r\n')
+          BAD=$(printf '%s' "$B64" | tr -d 'A-Za-z0-9+/=' | wc -c)
+          echo "DEV_KEYSTORE_B64: ${#B64} chars (expected 5720), ${BAD} non-base64 chars"
+          echo "DEV_KEYSTORE_PASSWORD: ${#DEV_KEYSTORE_PASSWORD} chars (expected 40)"
+          if ! printf '%s' "$B64" | base64 -d > "$RUNNER_TEMP/check.jks" 2>/dev/null; then
+            echo "::error::DEV_KEYSTORE_B64 is not valid base64. Paste the whole of DEV_KEYSTORE_B64.txt into it."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/check.jks" -storepass "$DEV_KEYSTORE_PASSWORD" -alias readestdev > /dev/null 2>&1; then
+            echo "::error::The keystore and password don't match. Re-paste both secrets from their files."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/check.jks"
+          echo "signing key OK"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -109,7 +125,7 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)
           # Tolerate spaces or line breaks picked up when pasting the secret.
           printf '%s' "$DEV_KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/dev.jks"
-          echo "keystore bytes: $(wc -c < "$RUNNER_TEMP/dev.jks") (expected 4288)"
+          echo "keystore bytes: $(wc -c < "$RUNNER_TEMP/dev.jks")"
           "$APKSIGNER" sign --ks "$RUNNER_TEMP/dev.jks" --ks-key-alias readestdev \
             --ks-pass env:DEV_KEYSTORE_PASSWORD --key-pass env:DEV_KEYSTORE_PASSWORD \
             --out "$GITHUB_WORKSPACE/readest-dev-arm64.apk" "$APK"
