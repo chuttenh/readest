@@ -107,7 +107,9 @@ jobs:
           # Re-sign with the stable personal key instead of this runner's
           # throwaway debug key.
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)
-          echo "$DEV_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/dev.jks"
+          # Tolerate spaces or line breaks picked up when pasting the secret.
+          printf '%s' "$DEV_KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/dev.jks"
+          echo "keystore bytes: $(wc -c < "$RUNNER_TEMP/dev.jks") (expected 4288)"
           "$APKSIGNER" sign --ks "$RUNNER_TEMP/dev.jks" --ks-key-alias readestdev \
             --ks-pass env:DEV_KEYSTORE_PASSWORD --key-pass env:DEV_KEYSTORE_PASSWORD \
             --out "$GITHUB_WORKSPACE/readest-dev-arm64.apk" "$APK"
