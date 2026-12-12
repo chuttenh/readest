@@ -530,6 +530,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
         // notification, so playback teardown has to happen on the live
         // instance.
         fun requestActivation(sessionId: String?, bookHash: String?) {
+            Log.i("TTSDIAG", "native: requestActivation sessionId=$sessionId")
             val changed = MediaSessionActivationState.requestActivation(sessionId)
             if (bookHash != null) currentBookHash = bookHash
             if (!changed) return
@@ -551,6 +552,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
         }
 
         fun requestDeactivation(sessionId: String? = null) {
+            Log.i("TTSDIAG", "native: requestDeactivation sessionId=$sessionId", Throwable("caller"))
             if (!MediaSessionActivationState.requestDeactivation(sessionId)) return
             val service = instance ?: return
             Handler(Looper.getMainLooper()).post {

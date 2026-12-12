@@ -237,6 +237,9 @@ export class TauriMediaSession {
   }
 
   async setActive(sessionState: MediaSessionState) {
+    diag(
+      `mediaSession.setActive active=${sessionState.active} sessionId=${sessionState.sessionId} from ${new Error().stack?.split('\n').slice(2, 6).join(' <- ')}`,
+    );
     const sessionId = sessionState.sessionId ?? this.sessionId;
     const payload = sessionId ? { ...sessionState, sessionId } : sessionState;
     if (sessionState.active) {

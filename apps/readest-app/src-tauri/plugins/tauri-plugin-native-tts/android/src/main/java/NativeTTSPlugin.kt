@@ -272,6 +272,7 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
     private val idleHandler = Handler(Looper.getMainLooper())
     private val idleShutdownRunnable = Runnable {
         Log.d(TAG, "Idle timeout reached, shutting down TTS engine to save battery")
+        Log.i("TTSDIAG", "native: idle timeout fired, shutting down TTS engine and media session")
         shutdownTTSEngine()
     }
 
@@ -693,6 +694,7 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
     fun set_media_session_active(invoke: Invoke) {
         var args = invoke.parseArgs(SetMediaSessionActiveArgs::class.java)
         val active = args.active ?: true
+        Log.i("TTSDIAG", "native: set_media_session_active active=$active sessionId=${args.sessionId}")
 
         args.notificationTitle?.let { NOTIFICATION_TITLE = it }
         args.notificationText?.let { NOTIFICATION_TEXT = it }
@@ -1035,6 +1037,7 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
     }
     
     private fun startIdleTimer() {
+        Log.i("TTSDIAG", "native: idle timer armed (30 min)")
         idleHandler.removeCallbacks(idleShutdownRunnable)
         idleHandler.postDelayed(idleShutdownRunnable, IDLE_TIMEOUT_MS)
     }
