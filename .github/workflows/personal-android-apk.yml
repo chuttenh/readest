@@ -4,7 +4,7 @@ name: Personal Android APK (arm64, side-by-side)
 # fixes as a debug APK for a physical
 # arm64 phone with the app id com.bilingify.readest.diag and the name
 # "Readest Dev", so it installs next to the regular Readest without touching
-# its data. Debug builds need no release secrets (the debug keystore is used).
+# its data. Signed with a personal key kept in repository secrets.
 
 on:
   workflow_dispatch:
@@ -22,7 +22,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      DEV_KEYSTORE_B64: ${{ secrets.DEV_KEYSTORE_B64 }}
+      DEV_KEYSTORE_PASSWORD: ${{ secrets.DEV_KEYSTORE_PASSWORD }}
     steps:
+      # Every build is signed with the same personal key (repo secrets), so a
+      # new build installs over the previous one and keeps its library.
+      - name: check signing secrets
+        run: |
+          if [ -z "$DEV_KEYSTORE_B64" ] || [ -z "$DEV_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the DEV_KEYSTORE_B64 and DEV_KEYSTORE_PASSWORD repository secrets, then re-run."
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: initialize git submodules
@@ -92,7 +104,15 @@ jobs:
           PKG=$("$AAPT2" dump packagename "$APK")
           echo "package: $PKG"
           test "$PKG" = "com.bilingify.readest.diag"
-          cp "$APK" "$GITHUB_WORKSPACE/readest-dev-arm64.apk"
+          # Re-sign with the stable personal key instead of this runner's
+          # throwaway debug key.
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)
+          echo "$DEV_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/dev.jks"
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/dev.jks" --ks-key-alias readestdev \
+            --ks-pass env:DEV_KEYSTORE_PASSWORD --key-pass env:DEV_KEYSTORE_PASSWORD \
+            --out "$GITHUB_WORKSPACE/readest-dev-arm64.apk" "$APK"
+          rm -f "$RUNNER_TEMP/dev.jks"
+          "$APKSIGNER" verify --print-certs "$GITHUB_WORKSPACE/readest-dev-arm64.apk" | grep -i "certificate DN"
 
       - uses: actions/upload-artifact@v4
         with:
