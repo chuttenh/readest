@@ -67,6 +67,7 @@ import {
 import { SKIP_BACKWARD_SEC, SKIP_FORWARD_SEC } from '@/services/playback/playbackSource';
 import { pagePlacement, showsPagesAround, spanAlongScroll } from '@/app/reader/utils/followRange';
 import { DEFAULT_PARAGRAPH_GAP_SEC } from './gap';
+import { diag, startTTSDiag } from '@/utils/ttsDiag';
 import {
   stripInlineReadingAnnotations,
   stripInlineReadingAnnotationsFromSSML,
@@ -344,6 +345,7 @@ export class TTSController extends EventTarget {
     preprocessCallback?: (ssml: string) => Promise<string>,
     onSectionChange?: (sectionIndex: number) => Promise<void>,
   ) {
+    startTTSDiag();
     super();
     this.ttsWebClient = new WebSpeechClient(this);
     // One per-book cache store for every synthetic engine: they share the
@@ -468,6 +470,7 @@ export class TTSController extends EventTarget {
   //     audio output open, so a session left paused stopped the device from
   //     sleeping (#7546). Play from the app still resumes after that.
   #syncAudioKeepAlive() {
+    diag(`syncAudioKeepAlive state=${this.state}`);
     clearTimeout(this.#pausedKeepAliveTimer);
     const directSpeak = this.ttsClient.getCapabilities().mediaClock === false;
     const paused = this.state.includes('paused');
@@ -1025,7 +1028,10 @@ export class TTSController extends EventTarget {
 
     const currentSection = this.#getPrimaryContent();
     if (currentSection?.index !== sectionIndex) {
+      const t0 = Date.now();
+      diag(`section ${sectionIndex}: waiting for the view (vis=${document.visibilityState})`);
       await this.onSectionChange?.(sectionIndex);
+      diag(`section ${sectionIndex}: view ready after ${Date.now() - t0}ms`);
     }
 
     // Prefer a live rendered document for the section, re-queried AFTER the

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { diag } from '@/utils/ttsDiag';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeStore } from '@/store/themeStore';
@@ -974,7 +975,10 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       const resolved = view.resolveNavigation(sectionIndex);
       // Await so TTSController's `await onSectionChange` doesn't proceed to
       // speak the new section before the view has finished navigating to it.
+      const t0 = Date.now();
+      diag(`goTo section ${sectionIndex} start vis=${document.visibilityState}`);
       await view.renderer.goTo?.(resolved);
+      diag(`goTo section ${sectionIndex} done after ${Date.now() - t0}ms`);
     },
     [bookKey, getView],
   );

@@ -27,6 +27,7 @@
 // native-tts plugin (getMediaSession -> TauriMediaSession).
 
 import type { TTSAudioPlayer } from './TTSAudioPlayer';
+import { diag, setKeepAliveProbe } from '@/utils/ttsDiag';
 
 export interface TTSAudioBuffer {
   readonly sampleRate: number;
@@ -158,15 +159,27 @@ let keepAliveCtx: AudioContext | null = null;
 let keepAliveOsc: OscillatorNode | null = null;
 let keepAliveGain: GainNode | null = null;
 
+setKeepAliveProbe(() =>
+  keepAliveCtx ? { state: keepAliveCtx.state, time: keepAliveCtx.currentTime } : null,
+);
+
 export const startAudioKeepAlive = (): void => {
   if (typeof AudioContext === 'undefined') return;
-  if (keepAliveOsc) return;
+  if (keepAliveOsc) {
+    diag(`keepAlive start: already has oscillator, ctx=${keepAliveCtx?.state} (early return)`);
+    return;
+  }
+  diag(`keepAlive start: building (ctx exists=${!!keepAliveCtx})`);
   try {
     // A context of its OWN, never the shared one: buffered engines suspend the
     // shared context to pause (WebAudioPlayer.pauseContext), which would
     // silence the tone exactly when a paused session needs it — and resuming
     // that context to feed the tone would un-pause the speech.
-    if (!keepAliveCtx) keepAliveCtx = new AudioContext();
+    if (!keepAliveCtx) {
+      keepAliveCtx = new AudioContext();
+      const created = keepAliveCtx;
+      created.onstatechange = () => diag(`keepAlive ctx statechange -> ${created.state}`);
+    }
     const ctx = keepAliveCtx;
     // TTS only ever starts from a user gesture, so the page has sticky
     // activation and the context comes up running; nudge it best-effort in
@@ -188,6 +201,7 @@ export const startAudioKeepAlive = (): void => {
 
 export const stopAudioKeepAlive = (): void => {
   if (!keepAliveOsc && !keepAliveGain) return;
+  diag(`keepAlive stop: closing ctx=${keepAliveCtx?.state}`);
   try {
     keepAliveOsc?.stop();
     keepAliveOsc?.disconnect();

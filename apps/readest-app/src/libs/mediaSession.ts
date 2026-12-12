@@ -1,5 +1,6 @@
 import { getInitializedAppService, isTauriAppPlatform } from '@/services/environment';
 import { getOSPlatform } from '@/utils/misc';
+import { diag } from '@/utils/ttsDiag';
 import { invoke } from '@tauri-apps/api/core';
 import { addPluginListener, PluginListener, PermissionState } from '@tauri-apps/api/core';
 
@@ -79,6 +80,9 @@ export class TauriMediaSession {
     const listeners: PluginListener[] = [];
     try {
       const playListener = await addPluginListener('native-tts', 'media-session-play', () => {
+        diag(
+          'media key event media-session-play reached the page, handler=' + !!this.handlers['play'],
+        );
         if (this.handlers['play']) {
           (this.handlers['play'] as () => void)();
         }
@@ -86,6 +90,10 @@ export class TauriMediaSession {
       listeners.push(playListener);
 
       const pauseListener = await addPluginListener('native-tts', 'media-session-pause', () => {
+        diag(
+          'media key event media-session-pause reached the page, handler=' +
+            !!this.handlers['pause'],
+        );
         if (this.handlers['pause']) {
           (this.handlers['pause'] as () => void)();
         }
@@ -96,6 +104,10 @@ export class TauriMediaSession {
       // Distinct from 'play'/'pause', which are directional so that audio-focus
       // events (interruptions, route loss) can reuse them safely.
       const toggleListener = await addPluginListener('native-tts', 'media-session-toggle', () => {
+        diag(
+          'media key event media-session-toggle reached the page, handler=' +
+            !!this.handlers['toggle'],
+        );
         if (this.handlers['toggle']) {
           (this.handlers['toggle'] as () => void)();
         }
@@ -103,6 +115,10 @@ export class TauriMediaSession {
       listeners.push(toggleListener);
 
       const nextListener = await addPluginListener('native-tts', 'media-session-next', () => {
+        diag(
+          'media key event media-session-next reached the page, handler=' +
+            !!this.handlers['nexttrack'],
+        );
         if (this.handlers['nexttrack']) {
           (this.handlers['nexttrack'] as () => void)();
         }
@@ -113,6 +129,10 @@ export class TauriMediaSession {
         'native-tts',
         'media-session-previous',
         () => {
+          diag(
+            'media key event media-session-previous reached the page, handler=' +
+              !!this.handlers['previoustrack'],
+          );
           if (this.handlers['previoustrack']) {
             (this.handlers['previoustrack'] as () => void)();
           }

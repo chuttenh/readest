@@ -206,6 +206,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     // not lag the round trip.
     private val afChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         Log.i("MediaPlaybackService", "Audio focus changed: $focusChange, playing=${player.isPlaying}")
+        Log.i("TTSDIAG", "native: audio focus change $focusChange sessionActive=$sessionActive")
         when (focusChange) {
             AudioManager.AUDIOFOCUS_GAIN -> {
                 if (resumeOnFocusGain) {
@@ -693,6 +694,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     }
 
     private fun deactivateSession() {
+        Log.i("TTSDIAG", "native: deactivateSession sessionActive=$sessionActive")
         if (!sessionActive) return
         clearColdTtsPlayback()
         sessionActive = false
@@ -1017,6 +1019,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
             val event = IntentCompat.getParcelableExtra(
                 mediaButtonEvent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java,
             )
+            Log.i("TTSDIAG", "native: media button key=${event?.keyCode} action=${event?.action} sessionActive=$sessionActive state=${mediaSession?.controller?.playbackState?.state}")
             val paused = sessionActive && !resumeOnFocusGain &&
                 mediaSession?.controller?.playbackState?.state == PlaybackStateCompat.STATE_PAUSED
             if (event?.keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE && paused) {
@@ -1030,6 +1033,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
         }
 
         override fun onPlay() {
+            Log.i("TTSDIAG", "native: onPlay sessionActive=$sessionActive coldTtsActive=$coldTtsActive")
             // The session stays command-ready for the whole life of the bound
             // service so the car can browse while nothing plays, which means a
             // transport command can arrive with no session behind it: a
@@ -1053,6 +1057,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
         }
 
         override fun onPause() {
+            Log.i("TTSDIAG", "native: onPause sessionActive=$sessionActive")
             if (!sessionActive) return
             // An explicit user pause must stick: cancel any pending
             // resume-after-interruption.
@@ -1705,6 +1710,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     }
 
     override fun onDestroy() {
+        Log.i("TTSDIAG", "native: MediaPlaybackService onDestroy")
         instance = null
         cancelSelectionWatchdog()
         clearColdTtsPlayback()
